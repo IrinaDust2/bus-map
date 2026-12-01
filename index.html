@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Автобус</title>
+    <!-- Подключаем Leaflet (карты) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Подключаем Telegram WebApp SDK -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body { margin: 0; padding: 0; background-color: #1c1c1e; }
+        #map { height: 100vh; width: 100vw; }
+        .info-panel {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 20px;
+            z-index: 1000;
+            font-family: -apple-system, sans-serif;
+            font-size: 15px;
+            text-align: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    <div class="info-panel" id="status">Загрузка данных...</div>
+
+    <script>
+        // Инициализация Telegram
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand();
+
+        // Координаты (ставим на школу, например)
+        const stopCoords = [53.85, 58.75]; 
+        
+        // Создаем карту
+        const map = L.map('map').setView(stopCoords, 14);
+
+        // Стили карты (темная тема для красоты)
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO'
+        }).addTo(map);
+
+        // Метка остановки
+        L.marker(stopCoords).addTo(map)
+            .bindPopup('Остановка "Северный"')
+            .openPopup();
+
+        // Метка автобуса (иконка автобуса)
+        const busIcon = L.divIcon({
+            className: 'bus-icon',
+            html: '<div style="font-size: 30px; filter: drop-shadow(0 0 5px white);">🚌</div>',
+            iconSize: [30, 30],
+            iconAnchor: [15, 15]
+        });
+
+        const busMarker = L.marker(stopCoords, { icon: busIcon }).addTo(map).bindPopup('Автобус');
+
+        // Имитация движения автобуса (для прототипа)
+        let lat = stopCoords[0] + 0.005; // Начинаем чуть в стороне
+        let lon = stopCoords[1] + 0.005;
+        
+        setInterval(() => {
+            // Двигаем метку в сторону остановки
+            lat -= 0.0005;
+            lon -= 0.0005;
+            busMarker.setLatLng([lat, lon]);
+            
+            // Считаем примерное расстояние
+            const distance = Math.sqrt(Math.pow(lat - stopCoords[0], 2) + Math.pow(lon - stopCoords[1], 2));
+            const km = (distance * 111).toFixed(1);
+            const mins = Math.round(km * 2); // Примерно 2 мин на 1 км
+            
+            if (km > 0.1) {
+                document.getElementById('status').innerText = `🚌 Автобус в пути. Примерно через ${mins} мин.`;
+            } else {
+                document.getElementById('status').innerText = `🚌 Автобус подъезжает к остановке!`;
+            }
+            
+            // Зацикливаем, чтобы метка не уехала навсегда
+            if (lat < stopCoords[0] - 0.005) {
+                lat = stopCoords[0] + 0.005;
+                lon = stopCoords[1] + 0.005;
+            }
+        }, 2000); 
+    </script>
+</body>
+</html>
