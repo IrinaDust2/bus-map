@@ -4,20 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Автобус</title>
-    <!-- Подключаем Leaflet (карты) -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <!-- Подключаем Telegram WebApp SDK -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
-        body { margin: 0; padding: 0; background-color: #1c1c1e; }
+        body { margin: 0; padding: 0; }
         #map { height: 100vh; width: 100vw; }
         .info-panel {
             position: absolute;
             bottom: 30px;
             left: 50%;
             transform: translateX(-50%);
-            background: rgba(0, 0, 0, 0.8);
+            background: rgba(0, 0, 0, 0.85);
             color: white;
             padding: 12px 24px;
             border-radius: 20px;
@@ -26,6 +24,12 @@
             font-size: 15px;
             text-align: center;
             box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            width: 85%;
+            max-width: 400px;
+        }
+        .bus-icon {
+            font-size: 30px;
+            filter: drop-shadow(0 0 5px white);
         }
     </style>
 </head>
@@ -34,64 +38,102 @@
     <div class="info-panel" id="status">Загрузка данных...</div>
 
     <script>
-        // Инициализация Telegram
         const tg = window.Telegram.WebApp;
         tg.ready();
         tg.expand();
 
-        // Координаты (ставим на школу, например)
-        const stopCoords = [53.85, 58.75]; 
+        // ================= НАСТРОЙКА ОСТАНОВОК =================
+        // Координаты школы (из твоего сообщения)
+        const schoolCoords = [53.335129, 58.547116]; 
         
-        // Создаем карту
-        const map = L.map('map').setView(stopCoords, 14);
+        // Тестовый маршрут (можешь потом заменить на реальные координаты)
+        // Я сделал маршрут чуть в стороне от школы для наглядности
+        const stops = [
+            { name: "Остановка 'Миляшь'", coords: [53.326430, 58.548396] },
+            { name: "Остановка 'Восток'", coords: [53.322753, 58.548285] },
+            { name: "Школа", coords: schoolCoords }
+        ];
+        // =======================================================
 
-        // Стили карты (темная тема для красоты)
+        // Центрируем карту на школе
+        const map = L.map('map').setView(schoolCoords, 15);
+
+        // Карта OpenStreetMap (светлая)
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '&copy; OpenStreetMap'
         }).addTo(map);
 
-        // Метка остановки
-        L.marker(stopCoords).addTo(map)
-            .bindPopup('Остановка "Северный"')
-            .openPopup();
+        // Рисуем остановки
+        stops.forEach((stop, index) => {
+            const icon = index === stops.length - 1 ? '🏫' : '📍';
+            L.marker(stop.coords).addTo(map)
+                .bindPopup(`${icon} ${stop.name}`);
+        });
 
-        // Метка автобуса (иконка автобуса)
+        // Создаем метку автобуса
         const busIcon = L.divIcon({
             className: 'bus-icon',
-            html: '<div style="font-size: 30px; filter: drop-shadow(0 0 5px white);">🚌</div>',
+            html: '🚌',
             iconSize: [30, 30],
             iconAnchor: [15, 15]
         });
-
-        const busMarker = L.marker(stopCoords, { icon: busIcon }).addTo(map).bindPopup('Автобус');
-
-        // Имитация движения автобуса (для прототипа)
-        let lat = stopCoords[0] + 0.005; // Начинаем чуть в стороне
-        let lon = stopCoords[1] + 0.005;
         
+        let currentStopIndex = 0;
+        let busMarker = L.marker(stops[currentStopIndex].coords, { icon: busIcon }).addTo(map);
+
+        // Расчет расстояния (км)
+        function getDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+                      Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+
+        let progress = 0;
+        
+        // Имитация движения
         setInterval(() => {
-            // Двигаем метку в сторону остановки
-            lat -= 0.0005;
-            lon -= 0.0005;
+            if (currentStopIndex >= stops.length - 1) {
+                document.getElementById('status').innerText = "🚌 Автобус приехал в школу!";
+                return;
+            }
+
+            const currentStop = stops[currentStopIndex];
+            const nextStop = stops[currentStopIndex + 1];
+
+            progress += 0.02; // Скорость движения (чем меньше, тем медленнее)
+
+            if (progress >= 1) {
+                currentStopIndex++;
+                progress = 0;
+                busMarker.setLatLng(stops[currentStopIndex].coords);
+                
+                if (currentStopIndex === stops.length - 1) {
+                    document.getElementById('status').innerText = "🚌 Автобус приехал в школу!";
+                }
+                return;
+            }
+
+            // Движение по прямой (для теста)
+            const lat = currentStop.coords[0] + (nextStop.coords[0] - currentStop.coords[0]) * progress;
+            const lon = currentStop.coords[1] + (nextStop.coords[1] - currentStop.coords[1]) * progress;
+            
             busMarker.setLatLng([lat, lon]);
-            
-            // Считаем примерное расстояние
-            const distance = Math.sqrt(Math.pow(lat - stopCoords[0], 2) + Math.pow(lon - stopCoords[1], 2));
-            const km = (distance * 111).toFixed(1);
-            const mins = Math.round(km * 2); // Примерно 2 мин на 1 км
-            
-            if (km > 0.1) {
-                document.getElementById('status').innerText = `🚌 Автобус в пути. Примерно через ${mins} мин.`;
+
+            const distance = getDistance(lat, lon, nextStop.coords[0], nextStop.coords[1]);
+            const mins = Math.ceil(distance * 2); // Примерно 2 мин на 1 км
+
+            if (distance > 0.05) {
+                document.getElementById('status').innerText = `🚌 Едем к: ${nextStop.name}. Осталось ~${mins} мин.`;
             } else {
-                document.getElementById('status').innerText = `🚌 Автобус подъезжает к остановке!`;
+                document.getElementById('status').innerText = `🚌 Подъезжаем к остановке: ${nextStop.name}!`;
             }
-            
-            // Зацикливаем, чтобы метка не уехала навсегда
-            if (lat < stopCoords[0] - 0.005) {
-                lat = stopCoords[0] + 0.005;
-                lon = stopCoords[1] + 0.005;
-            }
-        }, 2000); 
+
+        }, 1000); // Обновление каждую секунду
     </script>
 </body>
 </html>
