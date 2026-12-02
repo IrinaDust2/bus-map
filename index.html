@@ -46,22 +46,21 @@
         // Координаты школы (из твоего сообщения)
         const schoolCoords = [53.335129, 58.547116]; 
         
-        // Тестовый маршрут (можешь потом заменить на реальные координаты)
-        // Я сделал маршрут чуть в стороне от школы для наглядности
+        // Маршрут (твои остановки)
         const stops = [
-            { name: "Остановка 'Миляшь'", coords: [53.326430, 58.548396] },
-            { name: "Остановка 'Восток'", coords: [53.322753, 58.548285] },
+            { name: "Остановка 'Миляш'", coords: [53.326430, 58.548396] },
+            { name: "Остановка 'Восток'", coords: [53.322842, 58.548423] },
             { name: "Школа", coords: schoolCoords }
         ];
         // =======================================================
 
-        // Центрируем карту на школе
-        const map = L.map('map').setView(schoolCoords, 15);
+        // Создаем карту и ОТКЛЮЧАЕМ логотип Leaflet (убираем флаг)
+        const map = L.map('map', {
+            attributionControl: false 
+        }).setView(schoolCoords, 15);
 
         // Карта OpenStreetMap (светлая)
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '&copy; OpenStreetMap'
-        }).addTo(map);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
 
         // Рисуем остановки
         stops.forEach((stop, index) => {
@@ -105,7 +104,7 @@
             const currentStop = stops[currentStopIndex];
             const nextStop = stops[currentStopIndex + 1];
 
-            progress += 0.02; // Скорость движения (чем меньше, тем медленнее)
+            progress += 0.02; // Скорость движения
 
             if (progress >= 1) {
                 currentStopIndex++;
@@ -118,14 +117,14 @@
                 return;
             }
 
-            // Движение по прямой (для теста)
+            // Движение по прямой
             const lat = currentStop.coords[0] + (nextStop.coords[0] - currentStop.coords[0]) * progress;
             const lon = currentStop.coords[1] + (nextStop.coords[1] - currentStop.coords[1]) * progress;
             
             busMarker.setLatLng([lat, lon]);
 
             const distance = getDistance(lat, lon, nextStop.coords[0], nextStop.coords[1]);
-            const mins = Math.ceil(distance * 2); // Примерно 2 мин на 1 км
+            const mins = Math.ceil(distance * 2); 
 
             if (distance > 0.05) {
                 document.getElementById('status').innerText = `🚌 Едем к: ${nextStop.name}. Осталось ~${mins} мин.`;
@@ -133,7 +132,7 @@
                 document.getElementById('status').innerText = `🚌 Подъезжаем к остановке: ${nextStop.name}!`;
             }
 
-        }, 1000); // Обновление каждую секунду
+        }, 1000); 
     </script>
 </body>
 </html>
